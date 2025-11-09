@@ -8,9 +8,6 @@ public class Page{
 	public static int pageSize = 512;
 	public static final String datePattern = "yyyy-MM-dd_HH:mm:ss";
 
-	//public static void main(String[] args){}
-
-	// return payload size in short
 	public static short calPayloadSize(String[] values, String[] dataType)
 	{
 		int val = 1 + dataType.length - 1; // # col + stc - rowid
@@ -53,8 +50,6 @@ public class Page{
 		return (short)val;
 	}
 
-
-	// make a new Interior page and return the page number
 	public static int makeInteriorPage(RandomAccessFile file)
 	{
 		int num_pages = 0;
@@ -71,7 +66,6 @@ public class Page{
 		return num_pages;
 	}
 
-	// make a new leaf page and return the page number
 	public static int makeLeafPage(RandomAccessFile file)
 	{
 		int num_pages = 0;
@@ -88,19 +82,15 @@ public class Page{
 		}
 
 		return num_pages;
-
 	}
 
-	// return middle key value of the page
 	public static int findMidKey(RandomAccessFile file, int page)
 	{
 		int val = 0;
 		try{
 			file.seek((page-1)*pageSize);
 			byte pageType = file.readByte();
-			// num cells in cur page
 			int numCells = getCellNumber(file, page);
-			// id of mid cell
 			int mid = (int) Math.ceil((double) numCells / 2);
 			long loc = getCellLoc(file, page, mid-1);
 			file.seek(loc);
@@ -124,12 +114,9 @@ public class Page{
 		return val;
 	}
 
-	// give half cells in curPage to newPage, and set newPage's parent to curPage's
 	public static void splitLeafPage(RandomAccessFile file, int curPage, int newPage){
 		try{
-			// num cells in cur page
 			int numCells = getCellNumber(file, curPage);
-			// id of mid cell
 			int mid = (int) Math.ceil((double) numCells / 2);
 
 			int numCellA = mid - 1;
@@ -138,40 +125,31 @@ public class Page{
 
 			for(int i = numCellA; i < numCells; i++){
 				long loc = getCellLoc(file, curPage, i);
-				// read cell size
 				file.seek(loc);
 				int cellSize = file.readShort()+6;
 				content = content - cellSize;
-				// read cell data
 				file.seek(loc);
 				byte[] cell = new byte[cellSize];
 				file.read(cell);
-				// write cell data
 				file.seek((newPage-1)*pageSize+content);
 				file.write(cell);
-				// fix cell arrary in the new page TODO
 				setCellOffset(file, newPage, i - numCellA, content);
 			}
 
-			// write content offset to new page
 			file.seek((newPage-1)*pageSize+2);
 			file.writeShort(content);
 
-			// renew content offset.  TODO delete this. no need to fix
 			short offset = getCellOffset(file, curPage, numCellA-1);
 			file.seek((curPage-1)*pageSize+2);
 			file.writeShort(offset);
 
-			// fix right most pointer
 			int rightMost = getRightMost(file, curPage);
 			setRightMost(file, newPage, rightMost);
 			setRightMost(file, curPage, newPage);
 
-			// fix parent pointer
 			int parent = getParent(file, curPage);
 			setParent(file, newPage, parent);
 
-			// fix cell number
 			byte num = (byte) numCellA;
 			setCellNumber(file, curPage, num);
 			num = (byte) numCellB;
@@ -181,13 +159,11 @@ public class Page{
 			e.printStackTrace();
 		}
 	}
-	// give half cells in curPage to newPage
+
 	public static void splitInteriorPage(RandomAccessFile file, int curPage, int newPage)
 	{
 		try{
-			// num cells in cur page
 			int numCells = getCellNumber(file, curPage);
-			// id of mid cell
 			int mid = (int) Math.ceil((double) numCells / 2);
 
 			int numCellA = mid - 1;
@@ -196,43 +172,32 @@ public class Page{
 
 			for(int i = numCellA+1; i < numCells; i++){
 				long loc = getCellLoc(file, curPage, i);
-				// read cell size
 				short cellSize = 8;
 				content = (short)(content - cellSize);
-				// read cell data
 				file.seek(loc);
 				byte[] cell = new byte[cellSize];
 				file.read(cell);
-				// write cell data
 				file.seek((newPage-1)*pageSize+content);
 				file.write(cell);
-				// fix parent pointer in target page
 				file.seek(loc);
 				int page = file.readInt();
 				setParent(file, page, newPage);
-				// fix cell arrary in new page
 				setCellOffset(file, newPage, i - (numCellA + 1), content);
 			}
-			// fix right most pointer in both page
 			int tmp = getRightMost(file, curPage);
 			setRightMost(file, newPage, tmp);
-			//setParent(file, tmp, newPage);
 			long midLoc = getCellLoc(file, curPage, mid - 1);
 			file.seek(midLoc);
 			tmp = file.readInt();
 			setRightMost(file, curPage, tmp);
-			// write content offset to new page
 			file.seek((newPage-1)*pageSize+2);
 			file.writeShort(content);
-			// renew content offset.  TODO delete this. no need to fix
 			short offset = getCellOffset(file, curPage, numCellA-1);
 			file.seek((curPage-1)*pageSize+2);
 			file.writeShort(offset);
 
-			// fix parent pointer
 			int parent = getParent(file, curPage);
 			setParent(file, newPage, parent);
-			// fix cell number
 			byte num = (byte) numCellA;
 			setCellNumber(file, curPage, num);
 			num = (byte) numCellB;
@@ -242,7 +207,6 @@ public class Page{
 		}
 	}
 
-	// split leaf
 	public static void splitLeaf(RandomAccessFile file, int page){
 		int newPage = makeLeafPage(file);
 		int midKey = findMidKey(file, page);
@@ -268,7 +232,6 @@ public class Page{
 		}
 	}
 
-	// split non leaf
 	public static int splitInterior(RandomAccessFile file, int page){
 		int newPage = makeInteriorPage(file);
 		int midKey = findMidKey(file, page);
@@ -378,7 +341,6 @@ public class Page{
 		return array;
 	}
 
-	// return the parent page number of page
 	public static int getParent(RandomAccessFile file, int page){
 		int val = 0;
 
@@ -402,7 +364,6 @@ public class Page{
 		}
 	}
 
-	// get pointer location of file in parent page that point to page
 	public static long getPointerLoc(RandomAccessFile file, int page, int parent){
 		long val = 0;
 		try{
@@ -422,7 +383,6 @@ public class Page{
 		return val;
 	}
 
-	// set pointer in offset point to page
 	public static void setPointerLoc(RandomAccessFile file, long loc, int parent, int page){
 		try{
 			if(loc == 0){
@@ -436,27 +396,21 @@ public class Page{
 		}
 	} 
 
-	// insert a cell of page/key into no leaf page
 	public static void insertInteriorCell(RandomAccessFile file, int page, int child, int key)
 	{
 		try{
-			// find location
 			file.seek((page-1)*pageSize+2);
 			short content = file.readShort();
 			if(content == 0)
 				content = 512;
 			content = (short)(content - 8);
-			// write data
 			file.seek((page-1)*pageSize+content);
 			file.writeInt(child);
 			file.writeInt(key);
-			// fix content
 			file.seek((page-1)*pageSize+2);
 			file.writeShort(content);
-			// fix cell arrray
 			byte num = getCellNumber(file, page);
 			setCellOffset(file, page ,num, content);
-			// fix number of cell
 			num = (byte) (num + 1);
 			setCellNumber(file, page, num);
 
@@ -465,7 +419,6 @@ public class Page{
 		}
 	}
 
-	// insert a cell in to leaf page
 	public static void insertLeafCell(RandomAccessFile file, int page, int offset, short plsize, int key, byte[] stc, String[] vals, String table){
 		try{
 			String s;
@@ -516,14 +469,12 @@ public class Page{
 							break;
 						case 0x0A:
 							s = vals[i];
-							//Date temp = new SimpleDateFormat(datePattern).parse(s.substring(0, s.length()-1));
 							Date temp = new SimpleDateFormat(datePattern).parse(s);
 							long time = temp.getTime();
 							IndexFile.writeLong(time);
 							break;
 						case 0x0B:
 							s = vals[i];
-							//s = s.substring(1, s.length()-1);
 							s = s+"_00:00:00";
 							Date temp2 = new SimpleDateFormat(datePattern).parse(s);
 							long time2 = temp2.getTime();
@@ -587,14 +538,12 @@ public class Page{
 						break;
 					case 0x0A:
 						s = vals[i];
-						//Date temp = new SimpleDateFormat(datePattern).parse(s.substring(0, s.length()-1));
 						Date temp = new SimpleDateFormat(datePattern).parse(s);
 						long time = temp.getTime();
 						file.writeLong(time);
 						break;
 					case 0x0B:
 						s = vals[i];
-						//s = s.substring(1, s.length()-1);
 						s = s+"_00:00:00";
 						Date temp2 = new SimpleDateFormat(datePattern).parse(s);
 						long time2 = temp2.getTime();
@@ -633,7 +582,6 @@ public class Page{
 			file.writeByte(col);
 			file.write(stc);
 			for(int i = 1; i < vals.length; i++){
-				//IndexFile = new RandomAccessFile("data\\"+DavisBase.currentDB+"\\"+table+"\\"+colName[i]+".ndx", "rw");
 				switch(stc[i-1]){
 					case 0x00:
 						file.writeByte(0);
@@ -721,7 +669,6 @@ public class Page{
 
 	}
 
-	// Return the number of cells in the page
 	public static byte getCellNumber(RandomAccessFile file, int page)
 	{
 		byte val = 0;
@@ -757,7 +704,6 @@ public class Page{
 			return false;
 	}
 
-	// 
 	public static int checkLeafSpace(RandomAccessFile file, int page, int size)
 	{
 		int val = -1;
@@ -781,7 +727,6 @@ public class Page{
 		return val;
 	}
 
-	// If the page has the key, return true
 	public static boolean hasKey(RandomAccessFile file, int page, int key)
 	{
 		int[] array = getKeyArray(file, page);
@@ -791,7 +736,6 @@ public class Page{
 		return false;
 	}
 
-	// Read the location of the page, id starts at 0
 	public static long getCellLoc(RandomAccessFile file, int page, int id)
 	{
 		long loc = 0;
@@ -833,8 +777,6 @@ public class Page{
 		}
 	}
 }
-
-
 
 
 

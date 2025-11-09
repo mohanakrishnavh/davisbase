@@ -3,15 +3,9 @@ package database;
 import java.io.RandomAccessFile;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
-import java.util.Map.Entry;
 import java.util.Date;
 import java.text.SimpleDateFormat;
 
@@ -22,10 +16,6 @@ public class Table
 	private static RandomAccessFile davisbaseTablesCatalog;
 	private static RandomAccessFile davisbaseColumnsCatalog;
 
-	// test case
-	//public static void main(String[] args){}
-
-	// function to show all tables in the database
 	public static void show()
 	{
 		String[] cols = {"table_name"};
@@ -49,12 +39,9 @@ public class Table
 		
 	}
 
-	// function to drop a particular table
-	// by delete the file of the table and delete meta data in database
 	public static void drop(String table,String db)
 	{
 		try{
-			// clear meta-table
 			RandomAccessFile file = new RandomAccessFile("data\\catalog\\davisbase_tables.tbl", "rw");
 			int numPages = pages(file);
 			for(int page = 1; page <= numPages; page ++)
@@ -79,7 +66,6 @@ public class Table
 				}
 			}
 
-			// clear meta-column
 			file = new RandomAccessFile("data\\catalog\\davisbase_columns.tbl", "rw");
 			numPages = pages(file);
 			for(int page = 1; page <= numPages; page ++){
@@ -104,7 +90,6 @@ public class Table
 				}
 			}
 			file.close();
-			//Tables file to be deleted
 			File dropTable = new File("data\\"+db+"\\"+table);
 			String[] listFiles = dropTable.list();
 			for(String f:listFiles){
@@ -176,7 +161,6 @@ public class Table
 			Long tmp;
 			SimpleDateFormat formater = new SimpleDateFormat (datePattern);
 
-			// get stc
 			file.seek(loc);
 			int plsize = file.readShort();
 			int key = file.readInt();
@@ -185,7 +169,6 @@ public class Table
 			int temp = file.read(stc);
 			payload = new String[num_cols+1];
 			payload[0] = Integer.toString(key);
-			// get payLoad
 			for(int i=1; i <= num_cols; i++){
 				switch(stc[i-1]){
 					case 0x00:  payload[i] = Integer.toString(file.readByte());
@@ -254,7 +237,6 @@ public class Table
 	public static void createTable(String table, String[] col)
 	{
 		try{	
-			//file
 			File catalog = new File("data\\"+DavisBase.currentDB+"\\"+table);
 			
 			catalog.mkdir();
@@ -264,7 +246,6 @@ public class Table
 			file.writeByte(0x0D);
 			file.close();
 			
-			// table
 			file = new RandomAccessFile("data\\catalog\\davisbase_tables.tbl", "rw");
 			int numPages = pages(file);
 			int page = 1;
@@ -360,13 +341,11 @@ public class Table
 						values[i] = "'"+values[i]+"'";
 	
 	
-				// update value on a column
 				for(int i = 0; i < array_s.length; i++)
 					if(array_s[i].equals(set[0]))
 						id = i;
 				values[id] = set[2];
 	
-				// check null value violation
 				String[] nullable = getNullable(table);
 	
 				for(int i = 0; i < nullable.length; i++){
@@ -376,15 +355,7 @@ public class Table
 						return;
 					}
 				}
-	
-	
-	
-				//check uniqueness violation
-				// for(int p = 1; p <= numPages; p++)
-				// 	if(Page.hasKey(file, p, key)){
-				// 		page = p;
-				// }
-	
+
 				byte[] stc = new byte[array_s.length-1];
 				int plsize = calPayloadSize(table, values, stc);
 				Page.updateLeafCell(file, page, offset, plsize, indKey, stc, values,table);
@@ -431,7 +402,6 @@ public class Table
 		if(offset != -1)
 		{
 			Page.insertLeafCell(file, page, offset, plSize, key, stc, values,table);
-			//Page.sortCellArray(file, page);
 		}
 		else
 		{
@@ -712,16 +682,14 @@ public class Table
 			file.close();
 
 		} catch (Exception e) {
-			// TODO Auto-generated catch block
 			e.printStackTrace();
 		}
 		
 	}
-	// filter function for select
+	
 	public static void filter(RandomAccessFile file, String[] cmp, String[] columnName, String[] type, Buffer buffer){
 		try{
 			int numPages = pages(file);
-			// get column_name
 			for(int page = 1; page <= numPages; page++)
 			{
 				file.seek((page-1)*pageSize);
@@ -732,21 +700,18 @@ public class Table
 					byte numCells = Page.getCellNumber(file, page);
 
 					for(int i=0; i < numCells; i++){
-						//System.out.println("check point");
 						long loc = Page.getCellLoc(file, page, i);
-						file.seek(loc+2); // seek to rowid
-						int rowid = file.readInt(); // read rowid
-						int num_cols = new Integer(file.readByte()); // read # of columns other than rowid
+						file.seek(loc+2);
+						int rowid = file.readInt();
+						file.readByte();
 
 						String[] payload = retrievePayload(file, loc);
 
 						for(int j=0; j < type.length; j++)
 							if(type[j].equals("DATE") || type[j].equals("DATETIME"))
 								payload[j] = "'"+payload[j]+"'";
-						// check
 						boolean check = cmpCheck(payload, rowid, cmp, columnName);
 
-						// convert back date type
 						for(int j=0; j < type.length; j++)
 							if(type[j].equals("DATE") || type[j].equals("DATETIME"))
 								payload[j] = payload[j].substring(1, payload[j].length()-1);
@@ -769,11 +734,9 @@ public class Table
 
 	}
 
-	// filter function for getDT getNull
 	public static void filter(RandomAccessFile file, String[] cmp, String[] columnName, Buffer buffer){
 		try{
 			int numPages = pages(file);
-			// get column_name
 			for(int page = 1; page <= numPages; page++){
 				file.seek((page-1)*pageSize);
 				byte pageType = file.readByte();
@@ -784,9 +747,9 @@ public class Table
 
 					for(int i=0; i < numCells; i++){
 						long loc = Page.getCellLoc(file, page, i);
-						file.seek(loc+2); // seek to row_id
-						int rowid = file.readInt(); // read row_id
-						int num_cols = new Integer(file.readByte()); // read # of columns other than rowid
+						file.seek(loc+2);
+						int rowid = file.readInt();
+						file.readByte();
 						String[] payload = retrievePayload(file, loc);
 
 						boolean check = cmpCheck(payload, rowid, cmp, columnName);
@@ -806,7 +769,6 @@ public class Table
 
 	}
 
-	// return number of page of the file
 	public static int pages(RandomAccessFile file)
 	{
 		int num_pages = 0;
@@ -822,7 +784,6 @@ public class Table
 		return num_pages;
 	}
 
-	// check if a row satisfy the filter condition
 	public static boolean cmpCheck(String[] payload, int rowid, String[] cmp, String[] columnName)
 	{
 
@@ -870,11 +831,11 @@ public class Table
 							  else
 							  	check = false;	
 							  break;
-					case "<>": if(rowid != Integer.parseInt(val))  // TODO: check the operator
+					case "<>": if(rowid != Integer.parseInt(val))
 								check = true;
 							  else
 							  	check = false;	
-							  break;						  							  							  							
+							  break;
 				}
 			}else{
 				if(val.equals(payload[colPos-1]))
@@ -888,11 +849,8 @@ public class Table
 
 	public static void initializeDataStore() 
 	{
-
-		/** Create data directory at the current OS location to hold */
 		try {
 			File catalog = new File("data\\catalog");
-			//dataDir.mkdir();
 			String[] oldTableFiles;
 			oldTableFiles = catalog.list();
 			for (int i=0; i<oldTableFiles.length; i++) 
@@ -959,16 +917,14 @@ public class Table
 			offset[6]=offset[5]-57;
 			offset[7]=offset[6]-49;
 			offset[8]=offset[7]-49;
-			davisbaseColumnsCatalog.writeShort(offset[8]); // content offset
-			davisbaseColumnsCatalog.writeInt(0); // rightmost
-			davisbaseColumnsCatalog.writeInt(0); // parent
-			// cell array
+			davisbaseColumnsCatalog.writeShort(offset[8]);
+			davisbaseColumnsCatalog.writeInt(0);
+			davisbaseColumnsCatalog.writeInt(0);
 			for(int i=0;i<9;i++)
 				davisbaseColumnsCatalog.writeShort(offset[i]);
 
-			// data
 			davisbaseColumnsCatalog.seek(offset[0]);
-			davisbaseColumnsCatalog.writeShort(33); // 34
+			davisbaseColumnsCatalog.writeShort(33);
 			davisbaseColumnsCatalog.writeInt(1); 
 			davisbaseColumnsCatalog.writeByte(5);
 			davisbaseColumnsCatalog.writeByte(28);
@@ -976,16 +932,14 @@ public class Table
 			davisbaseColumnsCatalog.writeByte(15);
 			davisbaseColumnsCatalog.writeByte(4);
 			davisbaseColumnsCatalog.writeByte(14);
-			//davisbaseColumnsCatalog.writeByte(15);
-			davisbaseColumnsCatalog.writeBytes("davisbase_tables"); // 16
-			davisbaseColumnsCatalog.writeBytes("rowid"); // 5
-			davisbaseColumnsCatalog.writeBytes("INT"); // 3
-			davisbaseColumnsCatalog.writeByte(1); // 1
-			davisbaseColumnsCatalog.writeBytes("NO"); // 2
-			//davisbaseColumnsCatalog.writeBytes("PRI");
+			davisbaseColumnsCatalog.writeBytes("davisbase_tables");
+			davisbaseColumnsCatalog.writeBytes("rowid");
+			davisbaseColumnsCatalog.writeBytes("INT");
+			davisbaseColumnsCatalog.writeByte(1);
+			davisbaseColumnsCatalog.writeBytes("NO");
 			
 			davisbaseColumnsCatalog.seek(offset[1]);
-			davisbaseColumnsCatalog.writeShort(39); // 38
+			davisbaseColumnsCatalog.writeShort(39);
 			davisbaseColumnsCatalog.writeInt(2); 
 			davisbaseColumnsCatalog.writeByte(5);
 			davisbaseColumnsCatalog.writeByte(28);
@@ -993,16 +947,14 @@ public class Table
 			davisbaseColumnsCatalog.writeByte(16);
 			davisbaseColumnsCatalog.writeByte(4);
 			davisbaseColumnsCatalog.writeByte(14);
-			//davisbaseColumnsCatalog.writeByte(0);
-			davisbaseColumnsCatalog.writeBytes("davisbase_tables"); // 16
-			davisbaseColumnsCatalog.writeBytes("table_name"); // 10  
-			davisbaseColumnsCatalog.writeBytes("TEXT"); // 4
-			davisbaseColumnsCatalog.writeByte(2); // 1
-			davisbaseColumnsCatalog.writeBytes("NO"); // 2
-			//davisbaseColumnsCatalog.writeByte(0);
+			davisbaseColumnsCatalog.writeBytes("davisbase_tables");
+			davisbaseColumnsCatalog.writeBytes("table_name");
+			davisbaseColumnsCatalog.writeBytes("TEXT");
+			davisbaseColumnsCatalog.writeByte(2);
+			davisbaseColumnsCatalog.writeBytes("NO");
 			
 			davisbaseColumnsCatalog.seek(offset[2]);
-			davisbaseColumnsCatalog.writeShort(34); // 35
+			davisbaseColumnsCatalog.writeShort(34);
 			davisbaseColumnsCatalog.writeInt(3); 
 			davisbaseColumnsCatalog.writeByte(5);
 			davisbaseColumnsCatalog.writeByte(29);
@@ -1010,16 +962,14 @@ public class Table
 			davisbaseColumnsCatalog.writeByte(15);
 			davisbaseColumnsCatalog.writeByte(4);
 			davisbaseColumnsCatalog.writeByte(14);
-			//davisbaseColumnsCatalog.writeByte(15);
 			davisbaseColumnsCatalog.writeBytes("davisbase_columns");
 			davisbaseColumnsCatalog.writeBytes("rowid");
 			davisbaseColumnsCatalog.writeBytes("INT");
 			davisbaseColumnsCatalog.writeByte(1);
 			davisbaseColumnsCatalog.writeBytes("NO");
-			//davisbaseColumnsCatalog.writeBytes("PRI");
 			
 			davisbaseColumnsCatalog.seek(offset[3]);
-			davisbaseColumnsCatalog.writeShort(40); // 39
+			davisbaseColumnsCatalog.writeShort(40);
 			davisbaseColumnsCatalog.writeInt(4); 
 			davisbaseColumnsCatalog.writeByte(5);
 			davisbaseColumnsCatalog.writeByte(29);
@@ -1027,17 +977,15 @@ public class Table
 			davisbaseColumnsCatalog.writeByte(16);
 			davisbaseColumnsCatalog.writeByte(4);
 			davisbaseColumnsCatalog.writeByte(14);
-			//davisbaseColumnsCatalog.writeByte(0);
 			davisbaseColumnsCatalog.writeBytes("davisbase_columns");
 			davisbaseColumnsCatalog.writeBytes("table_name");
 			davisbaseColumnsCatalog.writeBytes("TEXT");
 			davisbaseColumnsCatalog.writeByte(2);
 			davisbaseColumnsCatalog.writeBytes("NO");
-			//davisbaseColumnsCatalog.writeByte(0);
 
 			
 			davisbaseColumnsCatalog.seek(offset[4]);
-			davisbaseColumnsCatalog.writeShort(41); // 40
+			davisbaseColumnsCatalog.writeShort(41);
 			davisbaseColumnsCatalog.writeInt(5); 
 			davisbaseColumnsCatalog.writeByte(5);
 			davisbaseColumnsCatalog.writeByte(29);
@@ -1045,16 +993,14 @@ public class Table
 			davisbaseColumnsCatalog.writeByte(16);
 			davisbaseColumnsCatalog.writeByte(4);
 			davisbaseColumnsCatalog.writeByte(14);
-			//davisbaseColumnsCatalog.writeByte(0);
 			davisbaseColumnsCatalog.writeBytes("davisbase_columns");
 			davisbaseColumnsCatalog.writeBytes("column_name");
 			davisbaseColumnsCatalog.writeBytes("TEXT");
 			davisbaseColumnsCatalog.writeByte(3);
 			davisbaseColumnsCatalog.writeBytes("NO");
-			//davisbaseColumnsCatalog.writeByte(0);
 			
 			davisbaseColumnsCatalog.seek(offset[5]);
-			davisbaseColumnsCatalog.writeShort(39); // 38
+			davisbaseColumnsCatalog.writeShort(39);
 			davisbaseColumnsCatalog.writeInt(6); 
 			davisbaseColumnsCatalog.writeByte(5);
 			davisbaseColumnsCatalog.writeByte(29);
@@ -1062,16 +1008,14 @@ public class Table
 			davisbaseColumnsCatalog.writeByte(16);
 			davisbaseColumnsCatalog.writeByte(4);
 			davisbaseColumnsCatalog.writeByte(14);
-			//davisbaseColumnsCatalog.writeByte(0);
 			davisbaseColumnsCatalog.writeBytes("davisbase_columns");
 			davisbaseColumnsCatalog.writeBytes("data_type");
 			davisbaseColumnsCatalog.writeBytes("TEXT");
 			davisbaseColumnsCatalog.writeByte(4);
 			davisbaseColumnsCatalog.writeBytes("NO");
-			//davisbaseColumnsCatalog.writeByte(0);
 			
 			davisbaseColumnsCatalog.seek(offset[6]);
-			davisbaseColumnsCatalog.writeShort(49); // 48
+			davisbaseColumnsCatalog.writeShort(49);
 			davisbaseColumnsCatalog.writeInt(7); 
 			davisbaseColumnsCatalog.writeByte(5);
 			davisbaseColumnsCatalog.writeByte(29);
@@ -1079,16 +1023,14 @@ public class Table
 			davisbaseColumnsCatalog.writeByte(19);
 			davisbaseColumnsCatalog.writeByte(4);
 			davisbaseColumnsCatalog.writeByte(14);
-			//davisbaseColumnsCatalog.writeByte(0);
 			davisbaseColumnsCatalog.writeBytes("davisbase_columns");
 			davisbaseColumnsCatalog.writeBytes("ordinal_position");
 			davisbaseColumnsCatalog.writeBytes("TINYINT");
 			davisbaseColumnsCatalog.writeByte(5);
 			davisbaseColumnsCatalog.writeBytes("NO");
-			//davisbaseColumnsCatalog.writeByte(0);
 			
 			davisbaseColumnsCatalog.seek(offset[7]);
-			davisbaseColumnsCatalog.writeShort(41); // 40
+			davisbaseColumnsCatalog.writeShort(41);
 			davisbaseColumnsCatalog.writeInt(8); 
 			davisbaseColumnsCatalog.writeByte(5);
 			davisbaseColumnsCatalog.writeByte(29);
@@ -1113,7 +1055,7 @@ public class Table
 
 class Buffer
 {
-	public int noOfRows; // number of rows in the buffer
+	public int noOfRows;
 	public HashMap<Integer, String[]> content; // hash map to store data. Integer represent rowid(key), String[] represent all data of each row
 	public int[] format; // format controller. store display format info -- the length of longest string of each column
 	public String[] columnName; // column name of all columns
