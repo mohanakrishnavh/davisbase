@@ -12,6 +12,7 @@ DavisBase is a lightweight, custom database management system (DBMS) implemented
 - [Project Structure](#project-structure)
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
+- [Testing](#testing)
 - [Usage](#usage)
 - [Supported Commands](#supported-commands)
 - [Examples](#examples)
@@ -167,6 +168,49 @@ davisbase/
 3. **Run the application**
    - Right-click on `DavisBase.java`
    - Select Run 'DavisBase.main()'
+
+## 🧪 Testing
+
+```bash
+./run_tests.sh
+```
+
+This compiles `src/` and `test/` together and runs an integration test
+suite (`test/database/DatabaseEngineTest.java`) against a real, throwaway
+on-disk data directory — the engine has no seam for isolating the
+page/file logic from the filesystem, so these are integration tests, not
+mocked unit tests. Coverage:
+
+- Create a table, insert a row, read it back and verify the values
+  round-trip correctly.
+- Multiple rows all round-trip correctly.
+- A `NOT NULL` column rejects an insert with `null` in it.
+- Inserting a duplicate primary key is rejected and the original row is
+  left unchanged.
+- **Page splitting**: inserting enough rows to overflow a single 512-byte
+  page and confirming every row is still present and correct afterward
+  (this is the highest-risk area for a hand-rolled B-tree-style storage
+  engine — silent data loss across a split is exactly the kind of bug
+  that's invisible without a test like this).
+
+There's no JUnit dependency — the project has no build tool (no
+Maven/Gradle, just `javac` via `build.sh`), so `test/database/TestRunner.java`
+is a small, dependency-free reflection-based harness instead of vendoring
+a jar for it. It runs every `public void testXxx()` method on a test
+class and reports pass/fail; see its Javadoc for details.
+
+**A note on the schema convention**, discovered while writing these tests
+and worth knowing before extending them: `Table.insertInto`'s `values`
+array has exactly one entry per declared column — there's no separate
+explicit rowid parameter. The *first* declared column's value is used
+directly as the B-tree key (`Table.java`'s `key = Integer(values[0])`),
+and that value is not additionally re-stored in the row's payload. In
+effect, a table's first column always functions as its primary key.
+Passing an extra, separate "key" value (i.e., a `values` array one longer
+than the column count) causes an `ArrayIndexOutOfBoundsException` deep in
+`Page.insertLeafCell` that looks exactly like an off-by-one bug in the
+engine — it isn't one; see `DatabaseEngineTest`'s class Javadoc for the
+full trace confirming this.
 
 ## 🚀 Usage
 
